@@ -3,8 +3,8 @@
 **App:** Gloamreach (`com.havivstudios.gloamreach`)
 **Publisher:** Adi Haviv
 **Contact:** havivgamestudios@gmail.com
-**Effective:** 2026-11-26 (version 6 names the two ad networks that bid through AdMob, from game version 1.9.0)
-**Version of this document:** 6 (see [Changes](#changes) at the end)
+**Effective:** with game version 1.12.0 (version 7 adds the tuning numbers the game asks Firebase for)
+**Version of this document:** 7 (see [Changes](#changes) at the end)
 
 This is the document that gets hosted at the address `storeconfig.json` calls
 `privacyPolicyUrl`, and that the game's Settings sheet opens under **Privacy policy**.
@@ -20,7 +20,8 @@ Gloamreach is a single-player idle game. It keeps your progress in a file on you
 device. It has no account of its own and asks you for no name, no email and no location.
 Four Google services can see something, and only four: **AdMob**, which the game starts
 at every launch so that a rewarded advert is ready when you want one; **Firebase**, which
-receives gameplay stats and crash reports so the game can be balanced and fixed - only
+receives gameplay stats and crash reports so the game can be balanced and fixed, and hands
+the game a short list of tuning numbers - only
 once the consent check allows it, never while the **Share gameplay stats** switch in Settings is off,
 and never for adverts; **Play Games**, if you sign in for cloud saves; and **Play Billing**,
 if you buy gems. AdMob is the one that runs whether or not you ever watch an advert, and
@@ -41,11 +42,12 @@ does not talk to it.
 | Google Play Games Services | `gpgs` | Google | Only while you are signed in (see *Cloud saves* below): your Play Games gamertag and avatar, your save file while cloud saves are on, and the Play Games SDK's own usage and stability data. The game never asks for your account and never stores it. |
 | Google AdMob | `admob` | Google | From every launch (after the consent check, below): your device's IP address, which can estimate a general location; your advertising ID and app set ID; how you interact with the app and its adverts (app launch, taps, video views); and performance data such as launch time. Google uses these for advertising, analytics and fraud prevention. |
 | Google Play Billing | `billing` | Google | The product id you are buying. The purchase happens inside Google's own sheet. |
-| Google Firebase (Analytics and Crashlytics) | `firebase` | Google | Only after the consent check has settled and allows it, and never while the **Share gameplay stats** switch in Settings is off (see *Gameplay stats and crash reports* below): the game's own gameplay events with the play time and date they happened at; random installation ids Firebase creates (no advertising ID - its collection is switched off in the build); the device model, Android version and language; a coarse location (country or region) that Google derives from a masked IP address; the purchases Play reports to it; and, when the game crashes, the stack trace, the device state at the time and the last 20 gameplay events before it. |
+| Google Firebase (Analytics, Crashlytics and Remote Config) | `firebase` | Google | Only after the consent check has settled and allows it, and never while the **Share gameplay stats** switch in Settings is off (see *Gameplay stats and crash reports* below): the game's own gameplay events with the play time and date they happened at; random installation ids Firebase creates (no advertising ID - its collection is switched off in the build); the device model, Android version and language; a coarse location (country or region) that Google derives from a masked IP address; the purchases Play reports to it; a request at launch for the game's tuning numbers (see *Tuning numbers* below); and, when the game crashes, the stack trace, the device state at the time and the last 20 gameplay events before it. |
 | Apple (Game Center, iCloud and the App Store) - the iPhone version only | `ios` | Apple | On iPhone, in place of the three Google Play services above: your Game Center player id while you are signed in to Game Center; your save file, kept in your own private iCloud database while cloud saves are on (you can delete it from Settings); and the product id you are buying, inside Apple's own purchase sheet. The iPhone version uses the same AdMob and Firebase rows above, under their own iPhone app ids. |
 
 Firebase Analytics and Firebase Crashlytics are the only analytics and crash-reporting
-SDKs in the game, and no other Firebase product is in the build. There is no attribution
+SDKs in the game. Firebase Remote Config, which only fetches tuning numbers, is the one other
+Firebase product in the build. There is no attribution
 SDK and no social SDK. Unity's own analytics, performance reporting and crash reporting
 are all switched off in `ProjectSettings/UnityConnectSettings.asset`, and no code in
 `Assets/Scripts` references any of them.
@@ -72,7 +74,8 @@ None of these is uploaded anywhere except through cloud saves, below. Your answe
 **Share gameplay stats** is kept in `save.json`, so it survives a restart.
 
 Firebase keeps its own small files in the same private folder: the random installation
-ids it created, and any gameplay stats or crash report waiting for a connection. They go
+ids it created, and any gameplay stats or crash report waiting for a connection. The tuning
+numbers last fetched are kept in the app's own settings storage, which no other app can read. They all go
 when the app is uninstalled, like everything else there.
 
 The game also stores nothing outside that folder. It reads no contacts, no photos, no
@@ -182,6 +185,23 @@ are not used for adverts.
   no way for us to find "your" stats by your name or email. Switching off **Share gameplay stats**
   stops new ones; what was already sent expires as described above.
 
+### Tuning numbers (Firebase Remote Config)
+
+From version 1.12.0 the game asks Firebase Remote Config, at launch, for a short, fixed list of
+numbers and on/off switches: how strong a boss is, how often a rewarded advert is offered, what a
+boost costs in gems. They change the game's balance between updates, for every player alike, and
+never a real-money price.
+
+- **What is sent.** Firebase's random installation id, the app's id and version, when the game was
+  first opened, the device's language, country setting, time zone and system version, and the six
+  labels the stats already carry: game version, language, world reached, number of rebirths, which
+  of these tuning numbers differ from the ones the game shipped with, and whether this is a tester's
+  device. No save file, no advertising ID.
+- **When.** Under the same answer as the stats: not before the consent check allows it, and never
+  while **Share gameplay stats** is off. Without it the game plays with the numbers it shipped with.
+- **What is kept.** The numbers last fetched, on your device, until the next fetch. Switching off
+  **Share gameplay stats** deletes them.
+
 Google's handling of Firebase data: <https://firebase.google.com/support/privacy>.
 
 ---
@@ -259,8 +279,8 @@ content rating this app declares and the questionnaire answers behind it are in
 
 - Switch off **Cloud sync** in Settings, or simply never sign in to Play Games - nothing is
   uploaded either way.
-- Switch off **Share gameplay stats** in Settings - no gameplay stats and no crash reports are
-  sent from then on. Where the consent form is shown, declining the storing of
+- Switch off **Share gameplay stats** in Settings - no gameplay stats, no crash reports and no
+  request for tuning numbers are sent from then on. Where the consent form is shown, declining the storing of
   information on your device does the same.
 - Decline personalised adverts in AdMob's consent form, where it is shown - and change
   that answer later from Settings > **Ad privacy choices** where it is offered.
@@ -289,6 +309,7 @@ ones in the list above, and we will help you find them.
 | 2026-10-13 | 4 | Version 1.1.0 names the two Settings switches by what they are - **Share gameplay stats** (1.0.4 called it **Sharing stats on/off**) and **Cloud sync** (was **Cloud on/off**) - and shows on or off by the switch itself. Nothing about what is collected or sent changed. |
 | 2026-11-05 | 5 | Added *On iPhone*: Game Center sign-in and saves in your private iCloud database, **Delete iCloud save**, App Store purchases and **Restore purchases**, Apple's tracking prompt and what refusing it means. It takes effect with the first iPhone release; nothing about the Android version changed. |
 | 2026-11-26 | 6 | Named the two ad networks that bid through AdMob from version 1.9.0 of the game, **Unity Ads** and **Meta Audience Network**: that their software is part of the game and starts alongside AdMob, what they receive, and that they act under the consent choices AdMob passes on. Replaced "no advertising partners beyond AdMob" accordingly. Versions 1.8.1 and earlier contain neither network. |
+| with 1.12.0 | 7 | Added *Tuning numbers*: from version 1.12.0 the game asks Firebase Remote Config for a fixed list of balance numbers at launch. What is sent, that it follows the same consent answer and **Share gameplay stats** switch as the stats, and that nothing is fetched without them. No new kind of data and no new company. |
 
 Any later change is a new row here and a new effective date at the top. A change that
 adds a service adds a row to *The services this game talks to* as well - and a table
